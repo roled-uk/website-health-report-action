@@ -1,0 +1,83 @@
+name: Website Health Report
+description: Check website TLS, redirects, security headers, discovery files and response time, with a readable job summary.
+author: roled-uk
+branding:
+  icon: activity
+  color: green
+
+inputs:
+  urls:
+    description: URLs or domains separated by spaces or newlines.
+    required: true
+  warn-days:
+    description: Warn when a TLS certificate expires within this many days.
+    default: '21'
+  timeout:
+    description: Request timeout in milliseconds.
+    default: '10000'
+  fail-on-warn:
+    description: Fail the action when any check warns.
+    default: 'false'
+  cli-version:
+    description: Git ref of the site-health-check CLI to run.
+    default: v1.0.0
+
+outputs:
+  failures:
+    description: Number of failed checks.
+    value: ${{ steps.summary.outputs.failures }}
+  warnings:
+    description: Number of warning checks.
+    value: ${{ steps.summary.outputs.warnings }}
+  report-path:
+    description: Path to the JSON report on the runner.
+    value: ${{ steps.summary.outputs.report-path }}
+
+runs:
+  using: composite
+  steps:
+    - name: Set up Node
+      uses: actions/setup-node@v7
+      with:
+        node-version: '22'
+        package-manager-cache: false
+
+    - name: Write site list
+      shell: bash
+      env:
+        HEALTH_URLS: ${{ inputs.urls }}
+      run: |
+        node --input-type=module <<'NODE'
+        import { writeFileSync } from 'node:fs';
+        import { join } from 'node:path';
+        const sites = process.env.HEALTH_URLS.trim().split(/\s+/).filter(Boolean);
+        if (sites.length === 0) {
+          throw new Error('The urls input must contain at least one URL or domain.');
+        }
+        writeFileSync(join(process.env.RUNNER_TEMP, 'website-health-sites.txt'), sites.join('\n') + '\n');
+        NODE
+
+    - name: Check websites
+      id: cli
+      shell: bash
+      env:
+        HEALTH_WARN_DAYS: ${{ inputs.warn-days }}
+        HEALTH_TIMEOUT: ${{ inputs.timeout }}
+        HEALTH_CLI_VERSION: ${{ inputs.cli-version }}
+      run: |
+        set +e
+        npx --yes "github:roled-uk/site-health-check#${HEALTH_CLI_VERSION}" \
+          --file "$RUNNER_TEMP/website-health-sites.txt" \
+          --json --timeout "$HEALTH_TIMEOUT" --warn-days "$HEALTH_WARN_DAYS" \
+          > "$RUNNER_TEMP/website-health-report.json"
+        cli_exit=$?
+        set -e
+        printf 'exit-code=%s\n' "$cli_exit" >> "$GITHUB_OUTPUT"
+
+    - name: Publish report
+      id: summary
+      shell: bash
+      env:
+        HEALTH_FAIL_ON_WARN: ${{ inputs.fail-on-warn }}
+        HEALTH_CLI_EXIT_CODE: ${{ steps.cli.outputs.exit-code }}
+      run: node "$GITHUB_ACTION_PATH/summary.mjs"

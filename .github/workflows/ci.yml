@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - run: node --test
+
+  self-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Run local action
+        id: health
+        uses: ./
+        with:
+          urls: https://github.com
+          fail-on-warn: 'false'
+      - name: Check report outputs
+        if: ${{ !cancelled() }}
+        env:
+          REPORT_PATH: ${{ steps.health.outputs.report-path }}
+          FAILURES: ${{ steps.health.outputs.failures }}
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import { statSync } from 'node:fs';
+          assert.ok(process.env.REPORT_PATH, 'report-path must be set');
+          assert.ok(statSync(process.env.REPORT_PATH).isFile(), 'report-path must be a file');
+          assert.equal(process.env.FAILURES, "0", "github.com should pass every check");
+          NODE

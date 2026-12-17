@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/roled-uk/website-health-report-action/security/advisories/new
+    about: Report security issues privately through the Security tab.

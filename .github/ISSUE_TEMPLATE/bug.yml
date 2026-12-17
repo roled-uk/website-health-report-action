@@ -1,0 +1,36 @@
+name: Bug report
+description: Report a reproducible problem with the action.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For vulnerabilities, use the private security reporting link instead.
+        Remove secrets, personal data and private site details from your report.
+  - type: input
+    id: versions
+    attributes:
+      label: Action and CLI versions
+      description: Include the action ref and cli-version input.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Minimal reproduction
+      description: Include a minimal workflow and steps to reproduce, using example.com where possible.
+      render: yaml
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behaviour
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behaviour
+      description: Include relevant sanitised logs and the runner operating system.
+    validations:
+      required: true
